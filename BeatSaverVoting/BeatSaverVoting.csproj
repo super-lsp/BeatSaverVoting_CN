@@ -151,6 +151,7 @@
     <Compile Include="UI\VotingUI.cs" />
     <Compile Include="Utilities\BeatSaverAPIResult.cs" />
     <Compile Include="Utilities\Logging.cs" />
+    <Compile Include="Util\CjkFontFallback.cs" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="manifest.json" />

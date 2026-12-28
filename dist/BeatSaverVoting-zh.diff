@@ -1,0 +1,300 @@
+diff --git a/BeatSaverVoting/BeatSaverVoting.csproj b/BeatSaverVoting/BeatSaverVoting.csproj
+index 2d13074..f98118c 100644
+--- a/BeatSaverVoting/BeatSaverVoting.csproj
++++ b/BeatSaverVoting/BeatSaverVoting.csproj
+@@ -151,6 +151,7 @@
+     <Compile Include="UI\VotingUI.cs" />
+     <Compile Include="Utilities\BeatSaverAPIResult.cs" />
+     <Compile Include="Utilities\Logging.cs" />
++    <Compile Include="Util\CjkFontFallback.cs" />
+   </ItemGroup>
+   <ItemGroup>
+     <EmbeddedResource Include="manifest.json" />
+diff --git a/BeatSaverVoting/HarmonyPatches/LevelSelectionPatch.cs b/BeatSaverVoting/HarmonyPatches/LevelSelectionPatch.cs
+index 4029204..ff6a97b 100644
+--- a/BeatSaverVoting/HarmonyPatches/LevelSelectionPatch.cs
++++ b/BeatSaverVoting/HarmonyPatches/LevelSelectionPatch.cs
+@@ -9,7 +9,7 @@ namespace BeatSaverVoting.HarmonyPatches
+     {
+         private static void Postfix(BeatmapLevel level, bool isFavorite, ref UnityEngine.UI.Image ____favoritesBadgeImage)
+         {
+-            var hash = SongCore.Collections.hashForLevelID(level.levelID).ToLower();
++            var hash = SongCore.Collections.GetCustomLevelHash(level.levelID).ToLower();
+             var voteStatus = Plugin.CurrentVoteStatus(hash);
+ 
+             if (voteStatus == null && !isFavorite)
+diff --git a/BeatSaverVoting/Plugin.cs b/BeatSaverVoting/Plugin.cs
+index 13ad02b..c5d7756 100644
+--- a/BeatSaverVoting/Plugin.cs
++++ b/BeatSaverVoting/Plugin.cs
+@@ -62,6 +62,7 @@ namespace BeatSaverVoting
+         [OnStart]
+         public async Task OnApplicationStart()
+         {
++            Util.CjkFontFallback.Init(Utilities.Logging.log);
+             BSEvents.lateMenuSceneLoadedFresh += BSEvents_menuSceneLoadedFresh;
+             BSEvents.gameSceneLoaded += BSEvents_gameSceneLoaded;
+ 
+diff --git a/BeatSaverVoting/UI/VotingUI.cs b/BeatSaverVoting/UI/VotingUI.cs
+index b6c7ffb..3c33ebf 100644
+--- a/BeatSaverVoting/UI/VotingUI.cs
++++ b/BeatSaverVoting/UI/VotingUI.cs
+@@ -159,7 +159,7 @@ namespace BeatSaverVoting.UI
+             downButton.gameObject.SetActive(isCustomLevel);
+             upButton.gameObject.SetActive(isCustomLevel);
+             voteTitle.gameObject.SetActive(isCustomLevel);
+-            voteText.text = isCustomLevel ? "Loading..." : "";
++            voteText.text = isCustomLevel ? "加载中…" : "";
+ 
+             if (isCustomLevel)
+             {
+@@ -208,7 +208,7 @@ namespace BeatSaverVoting.UI
+         {
+             if (!level.levelID.StartsWith("custom_level_")) yield break;
+ 
+-            var cd = new CoroutineWithData(voteTitle, GetSongInfo(SongCore.Utilities.Hashing.GetCustomLevelHash(level)));
++            var cd = new CoroutineWithData(voteTitle, GetSongInfo(SongCore.Utilities.Hashing.ComputeCustomLevelHash(level)));
+             yield return cd.Coroutine;
+ 
+             try
+@@ -229,7 +229,7 @@ namespace BeatSaverVoting.UI
+                 DownInteractable = canVote;
+ 
+                 if (!lastSong.levelID.StartsWith("custom_level_")) yield break;
+-                var lastLevelHash = SongCore.Utilities.Hashing.GetCustomLevelHash(lastSong).ToLower();
++                var lastLevelHash = SongCore.Utilities.Hashing.ComputeCustomLevelHash(lastSong).ToLower();
+ 
+                 if (!Plugin.votedSongs.TryGetValue(lastLevelHash, out var voteInfo)) yield break;
+ 
+@@ -290,7 +290,7 @@ namespace BeatSaverVoting.UI
+ 
+         private IEnumerator VoteWithUserInfo(string hash, bool upvote, int currentVoteCount, VoteCallback callback)
+         {
+-            UpdateView("Voting...");
++            UpdateView("投票中…");
+ 
+             var task = Task.Run(async () =>
+             {
+@@ -317,10 +317,10 @@ namespace BeatSaverVoting.UI
+ 
+         private readonly Dictionary<long, string> _errorMessages = new Dictionary<long, string>
+         {
+-            {500, "Server \nerror"},
+-            {401, "Invalid\nauth ticket"},
+-            {404, "Beatmap not\nfound"},
+-            {400, "Bad\nrequest"}
++            {500, "服务器\n错误"},
++            {401, "身份\n验证失败"},
++            {404, "未找到\n谱面"},
++            {400, "请求\n错误"}
+         };
+ 
+         private IEnumerator PerformVote(string hash, Payload payload, int currentVoteCount, VoteCallback callback)
+@@ -343,7 +343,7 @@ namespace BeatSaverVoting.UI
+             }
+             else if (voteWWW.responseCode < 200 || voteWWW.responseCode > 299)
+             {
+-                var errorMessage = _errorMessages[voteWWW.responseCode] ?? "Error\n" + voteWWW.responseCode;
++                var errorMessage = _errorMessages[voteWWW.responseCode] ?? "错误\n" + voteWWW.responseCode;
+                 UpdateView(errorMessage, !_errorMessages.ContainsKey(voteWWW.responseCode));
+ 
+                 Logging.log.Error("Error: " + voteWWW.downloadHandler.text);
+diff --git a/BeatSaverVoting/UI/votingUI.bsml b/BeatSaverVoting/UI/votingUI.bsml
+index aec9817..73ab7c5 100644
+--- a/BeatSaverVoting/UI/votingUI.bsml
++++ b/BeatSaverVoting/UI/votingUI.bsml
+@@ -1,6 +1,6 @@
+ ﻿<vertical anchor-min-x="1" anchor-pos-x="-15" vertical-fit="PreferredSize">
+-  <text text="BeatSaver Voting" id="voteTitle" align="Center"></text>
++  <text text="BeatSaver 投票" id="voteTitle" align="Center"></text>
+   <page-button interactable="~UpInteractable" id="upButton" direction='Up' on-click="up-pressed" pref-width='10'></page-button>
+-  <text id='voteText' text="Num" align="Center"></text>
++  <text id='voteText' text="—" align="Center"></text>
+   <page-button interactable="~DownInteractable" id="downButton" direction='Down' on-click="down-pressed" pref-width='10'></page-button>
+ </vertical>
+diff --git a/BeatSaverVoting/Util/CjkFontFallback.cs b/BeatSaverVoting/Util/CjkFontFallback.cs
+new file mode 100644
+index 0000000..710cb0a
+--- /dev/null
++++ b/BeatSaverVoting/Util/CjkFontFallback.cs
+@@ -0,0 +1,122 @@
++using BeatSaberMarkupLanguage;
++using BeatSaberMarkupLanguage.Util;
++using IPA.Utilities.Async;
++using System;
++using System.Linq;
++using System.Threading.Tasks;
++using TMPro;
++using IPALogger = IPA.Logging.Logger;
++
++namespace BeatSaverVoting.Util
++{
++    /// <summary>
++    /// 中文字体兜底：BSML 1.12.x 会移除游戏自带的中日韩 fallback 字体，
++    /// 这里在系统字体加载完成、主菜单出现后把 Windows 中文字体挂到 BSML 主字体上。
++    /// 任何一步失败只写日志，不抛异常、不影响插件加载。
++    /// </summary>
++    internal static class CjkFontFallback
++    {
++        private static readonly string[] CandidateFamilies = {
++            "Microsoft YaHei UI",
++            "Microsoft YaHei",
++            "Microsoft JhengHei UI",
++            "SimSun",
++        };
++
++        private const int MaxAttempts = 300;
++        private const int RetryDelayMs = 100;
++
++        private static IPALogger _log;
++
++        internal static void Init(IPALogger log)
++        {
++            _log = log;
++            Task.Run(ApplyWhenReadyAsync);
++        }
++
++        private static async Task ApplyWhenReadyAsync()
++        {
++            try
++            {
++                await FontManager.AsyncLoadSystemFonts();
++            }
++            catch (Exception ex)
++            {
++                _log?.Warn("CJK font fallback: 系统字体加载失败：" + ex.Message);
++                return;
++            }
++
++            try
++            {
++                await MainMenuAwaiter.WaitForMainMenuAsync();
++            }
++            catch (Exception ex)
++            {
++                _log?.Warn("CJK font fallback: 等待主菜单失败：" + ex.Message);
++                return;
++            }
++
++            for (int attempt = 0; attempt < MaxAttempts; attempt++)
++            {
++                try
++                {
++                    bool done = await UnityMainThreadTaskScheduler.Factory.StartNew(ApplyOnMainThread);
++                    if (done) return;
++                }
++                catch (Exception ex)
++                {
++                    _log?.Warn("CJK font fallback: 应用字体失败：" + ex.Message);
++                    return;
++                }
++
++                await Task.Delay(RetryDelayMs);
++            }
++
++            _log?.Warn("CJK font fallback: 超时仍未拿到 BSML 主字体，已放弃");
++        }
++
++        private static bool ApplyOnMainThread()
++        {
++            TMP_FontAsset mainFont = BeatSaberUI.MainTextFont;
++            if (mainFont == null)
++                return false;
++
++            var fallbacks = mainFont.fallbackFontAssetTable;
++            if (fallbacks == null)
++                return true;
++
++            int added = 0;
++            int existing = 0;
++            foreach (string family in CandidateFamilies)
++            {
++                try
++                {
++                    if (!FontManager.TryGetTMPFontByFamily(family, out TMP_FontAsset font) || font == null)
++                        continue;
++
++                    if (fallbacks.Any(x => x != null && x.name == font.name))
++                    {
++                        existing++;
++                        continue;
++                    }
++
++                    fallbacks.Add(font);
++                    added++;
++                }
++                catch (Exception ex)
++                {
++                    _log?.Warn("CJK font fallback: 加载字体 \"" + family + "\" 失败：" + ex.Message);
++                }
++            }
++
++            if (added > 0)
++                _log?.Info("CJK font fallback: 已挂载 " + added + " 个中文字体到 BSML 主字体");
++            else if (existing > 0)
++                _log?.Info("CJK font fallback: 中文字体已在 BSML 主字体 fallback 链中（" + existing + " 个），无需重复挂载");
++            else
++                _log?.Warn("CJK font fallback: 没有找到可用的中文字体（可能需要安装微软雅黑）");
++
++            return true;
++        }
++    }
++}
+\ No newline at end of file
+diff --git a/BeatSaverVoting/manifest.json b/BeatSaverVoting/manifest.json
+index f4a81f7..7e110df 100644
+--- a/BeatSaverVoting/manifest.json
++++ b/BeatSaverVoting/manifest.json
+@@ -1,10 +1,10 @@
+ ﻿{
+   "$schema": "https://raw.githubusercontent.com/nike4613/ModSaber-MetadataFileSchema/master/Schema.json",
+-  "author": "Top_Cat",
+-  "description": "A plugin for up/downvoting songs on BeatSaver",
++  "author": "Top_Cat（汉化：super-lsp）",
++  "description": "在游戏内为 BeatSaver 谱面点赞/点踩。",
+   "gameVersion": "1.38.0",
+   "id": "BeatSaverVoting",
+-  "name": "BeatSaverVoting",
++  "name": "BeatSaver 投票",
+   "dependsOn": {
+     "BSIPA": "^4.2.0",
+     "BeatSaberMarkupLanguage": "^1.12.0",
+diff --git a/README.md b/README.md
+index 3a770e5..063e31b 100644
+--- a/README.md
++++ b/README.md
+@@ -1,3 +1,30 @@
+-# BeatSaverVoting
+-A Beat Saber Plugin allowing you to up/downvote songs on BeatSaver from in game
+-- Voting can be done on the results screen when a song ends.
++# BeatSaver 投票（BeatSaverVoting 简体中文汉化）
++
++在游戏结算界面为 BeatSaver 谱面点赞 / 点踩的 Beat Saber 插件，本仓库为简体中文汉化版。
++
++- 游戏内显示名：BeatSaver 投票
++- 适配版本：Beat Saber 1.38.0 / BSML 1.12.x（1.40.8 实测可用）
++- 汉化：super-lsp（上游：<https://github.com/Top-Cat/BeatSaverVoting>）
++
++## 安装
++
++1. 备份官方 `Plugins\BeatSaverVoting.dll`
++2. 下载 Release 中的 `BeatSaverVoting-2.4.6-zh.zip` 解压到 Beat Saber 游戏根目录（覆盖 `Plugins\BeatSaverVoting.dll`），或直接下载 `BeatSaverVoting.dll` 覆盖
++3. 启动游戏，游玩自定义谱面后的结算界面出现「BeatSaver 投票」即安装成功
++
++## 依赖
++
++- BSIPA ^4.2.0、BeatSaberMarkupLanguage ^1.12.0、BS Utils ^1.11.0、SongCore ^3.13.0
++
++## 发布与文档
++
++- 仓库：<https://github.com/super-lsp/BeatSaverVoting_CN>
++- Release：<https://github.com/super-lsp/BeatSaverVoting_CN/releases/tag/v2.4.6-zh>
++- [汉化说明](docs/汉化说明.md) · [安装说明](docs/安装说明.md) · [术语表](docs/术语表.md) · [交付证明](docs/交付证明.md)
++
++## 构建（工作区根目录）
++
++```bash
++bash BeatSaverVoting/tools/build.sh Release
++python BeatSaverVoting/tools/verify_zh.py --with-build
++```
+\ No newline at end of file

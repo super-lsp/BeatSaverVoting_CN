@@ -62,6 +62,7 @@ namespace BeatSaverVoting
         [OnStart]
         public async Task OnApplicationStart()
         {
+            Util.CjkFontFallback.Init(Utilities.Logging.log);
             BSEvents.lateMenuSceneLoadedFresh += BSEvents_menuSceneLoadedFresh;
             BSEvents.gameSceneLoaded += BSEvents_gameSceneLoaded;
 

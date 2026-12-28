@@ -1,10 +1,10 @@
 ﻿{
   "$schema": "https://raw.githubusercontent.com/nike4613/ModSaber-MetadataFileSchema/master/Schema.json",
-  "author": "Top_Cat",
-  "description": "A plugin for up/downvoting songs on BeatSaver",
+  "author": "Top_Cat（汉化：super-lsp）",
+  "description": "在游戏内为 BeatSaver 谱面点赞/点踩。",
   "gameVersion": "1.38.0",
   "id": "BeatSaverVoting",
-  "name": "BeatSaverVoting",
+  "name": "BeatSaver 投票",
   "dependsOn": {
     "BSIPA": "^4.2.0",
     "BeatSaberMarkupLanguage": "^1.12.0",

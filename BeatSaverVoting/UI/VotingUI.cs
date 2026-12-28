@@ -159,7 +159,7 @@ namespace BeatSaverVoting.UI
             downButton.gameObject.SetActive(isCustomLevel);
             upButton.gameObject.SetActive(isCustomLevel);
             voteTitle.gameObject.SetActive(isCustomLevel);
-            voteText.text = isCustomLevel ? "Loading..." : "";
+            voteText.text = isCustomLevel ? "加载中…" : "";
 
             if (isCustomLevel)
             {
@@ -208,7 +208,7 @@ namespace BeatSaverVoting.UI
         {
             if (!level.levelID.StartsWith("custom_level_")) yield break;
 
-            var cd = new CoroutineWithData(voteTitle, GetSongInfo(SongCore.Utilities.Hashing.GetCustomLevelHash(level)));
+            var cd = new CoroutineWithData(voteTitle, GetSongInfo(SongCore.Utilities.Hashing.ComputeCustomLevelHash(level)));
             yield return cd.Coroutine;
 
             try
@@ -229,7 +229,7 @@ namespace BeatSaverVoting.UI
                 DownInteractable = canVote;
 
                 if (!lastSong.levelID.StartsWith("custom_level_")) yield break;
-                var lastLevelHash = SongCore.Utilities.Hashing.GetCustomLevelHash(lastSong).ToLower();
+                var lastLevelHash = SongCore.Utilities.Hashing.ComputeCustomLevelHash(lastSong).ToLower();
 
                 if (!Plugin.votedSongs.TryGetValue(lastLevelHash, out var voteInfo)) yield break;
 
@@ -290,7 +290,7 @@ namespace BeatSaverVoting.UI
 
         private IEnumerator VoteWithUserInfo(string hash, bool upvote, int currentVoteCount, VoteCallback callback)
         {
-            UpdateView("Voting...");
+            UpdateView("投票中…");
 
             var task = Task.Run(async () =>
             {
@@ -317,10 +317,10 @@ namespace BeatSaverVoting.UI
 
         private readonly Dictionary<long, string> _errorMessages = new Dictionary<long, string>
         {
-            {500, "Server \nerror"},
-            {401, "Invalid\nauth ticket"},
-            {404, "Beatmap not\nfound"},
-            {400, "Bad\nrequest"}
+            {500, "服务器\n错误"},
+            {401, "身份\n验证失败"},
+            {404, "未找到\n谱面"},
+            {400, "请求\n错误"}
         };
 
         private IEnumerator PerformVote(string hash, Payload payload, int currentVoteCount, VoteCallback callback)
@@ -343,7 +343,7 @@ namespace BeatSaverVoting.UI
             }
             else if (voteWWW.responseCode < 200 || voteWWW.responseCode > 299)
             {
-                var errorMessage = _errorMessages[voteWWW.responseCode] ?? "Error\n" + voteWWW.responseCode;
+                var errorMessage = _errorMessages[voteWWW.responseCode] ?? "错误\n" + voteWWW.responseCode;
                 UpdateView(errorMessage, !_errorMessages.ContainsKey(voteWWW.responseCode));
 
                 Logging.log.Error("Error: " + voteWWW.downloadHandler.text);

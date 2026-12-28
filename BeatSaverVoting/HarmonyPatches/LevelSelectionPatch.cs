@@ -9,7 +9,7 @@ namespace BeatSaverVoting.HarmonyPatches
     {
         private static void Postfix(BeatmapLevel level, bool isFavorite, ref UnityEngine.UI.Image ____favoritesBadgeImage)
         {
-            var hash = SongCore.Collections.hashForLevelID(level.levelID).ToLower();
+            var hash = SongCore.Collections.GetCustomLevelHash(level.levelID).ToLower();
             var voteStatus = Plugin.CurrentVoteStatus(hash);
 
             if (voteStatus == null && !isFavorite)
